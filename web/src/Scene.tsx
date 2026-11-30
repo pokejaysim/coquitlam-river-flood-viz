@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { SceneData } from './data'
 import { textureUrl } from './data'
+import { layerFor } from './flow'
 import { buildSkirt, buildTerrain, buildWater } from './geometry'
+import { createBehindMaterial, Dikes } from './overlays'
 import { useStore } from './store'
 import { createWaterMaterial } from './waterMaterial'
 
@@ -30,7 +32,7 @@ export function Scene({ data }: { data: SceneData }) {
     }
   }, [ground, rem])
 
-  const waterMat = useMemo(() => {
+  const [waterMat, behindMat] = useMemo(() => {
     const { rows, cols } = m.depth.crop
     const tex = new THREE.DataArrayTexture(data.depth, cols, rows, m.depth.steps.length)
     tex.format = THREE.RedFormat
@@ -38,7 +40,7 @@ export function Scene({ data }: { data: SceneData }) {
     tex.minFilter = tex.magFilter = THREE.NearestFilter
     tex.unpackAlignment = 1
     tex.needsUpdate = true
-    return createWaterMaterial(tex, m.depth.steps.length, m.depth.min, m.depth.scale)
+    return [createWaterMaterial(tex, m.depth.steps.length, m.depth.min, m.depth.scale), createBehindMaterial(tex, data)]
   }, [data, m])
 
   const terrainMat = useMemo(
@@ -71,16 +73,18 @@ export function Scene({ data }: { data: SceneData }) {
   )
 
   // ease the rendered flow toward the slider; ease vertical exaggeration
-  const steps = m.depth.steps
   useFrame((state, dt) => {
     const s = useStore.getState()
     const k = 1 - Math.exp(-dt * 2.0)
     let q = s.displayQ + (s.targetQ - s.displayQ) * k
     if (Math.abs(s.targetQ - q) < 0.05) q = s.targetQ
     if (q !== s.displayQ) s.setDisplayQ(q)
-    const layer = THREE.MathUtils.clamp((q - steps[0]) / (steps[1] - steps[0]), 0, steps.length - 1)
+    document.body.dataset.settled = q === s.targetQ ? '1' : '0' // used by scripts/shot.mjs
+    const layer = layerFor(q)
     waterMat.uniforms.uLayer.value = layer
     waterMat.uniforms.uTime.value = state.clock.elapsedTime
+    behindMat.uniforms.uLayer.value = layer
+    behindMat.uniforms.uTime.value = state.clock.elapsedTime
     if (group.current) {
       const sy = group.current.scale.y
       group.current.scale.y = sy + (s.exaggeration - sy) * (1 - Math.exp(-dt * 3))
@@ -91,7 +95,9 @@ export function Scene({ data }: { data: SceneData }) {
     <group ref={group} scale={[1, 2, 1]}>
       <mesh geometry={terrainGeo} material={terrainMat} />
       <mesh geometry={skirtGeo} material={skirtMat} />
+      <mesh geometry={waterGeo} material={behindMat} renderOrder={1} frustumCulled={false} />
       <mesh geometry={waterGeo} material={waterMat} renderOrder={2} frustumCulled={false} />
+      <Dikes data={data} />
     </group>
   )
 }

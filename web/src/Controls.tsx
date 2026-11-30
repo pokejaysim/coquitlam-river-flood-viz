@@ -62,6 +62,25 @@ export function Controls({ manifest }: { manifest: Manifest }) {
           <div className="stat-label">buildings in wet area (corridor total)</div>
         </div>
       </div>
+      <div className={`behind ${st.behind_dike_km2 > 0.01 ? 'on' : ''}`}>
+        <i className="swatch hatch" />
+        <span>
+          {st.behind_dike_km2 > 0.01 ? (
+            <>
+              Dike overtopped: up to <b>{st.behind_dike_km2.toFixed(1)} km²</b> could pond behind it
+              {st.behind_dike_buildings > 0 && <> (~{st.behind_dike_buildings} buildings)</>}. Real extent depends on
+              how long and how much water overtops.
+            </>
+          ) : (
+            <>No modelled dike overtopping at this flow.</>
+          )}
+        </span>
+      </div>
+      <div className="legend">
+        <span><i style={{ background: '#5fe3a1' }} />Dike freeboard &gt; 1.5 m</span>
+        <span><i style={{ background: '#ffc14d' }} />&lt; 0.6 m</span>
+        <span><i style={{ background: '#ff4d5e' }} />Overtopped</span>
+      </div>
 
       <div className="row">
         <span className="row-label">Vertical exaggeration</span>

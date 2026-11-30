@@ -6,6 +6,30 @@ export interface Stat {
   buildings: number
   gauge_stage_m: number
   max_depth_m: number
+  behind_dike_km2: number
+  behind_dike_buildings: number
+}
+
+export interface Dike {
+  name: string
+  number: number
+  authority: string
+  watercourse: string
+  coquitlam: boolean
+  parts: [number, number][]
+  pts: [number, number, number][] // scene x, crest elevation, scene z
+  freeboard: (number | null)[][] | null // steps x pts
+  first_overtopped_q: number | null
+  min_freeboard_by_step: (number | null)[] | null
+}
+
+export interface Landmark {
+  name: string
+  kind: 'dam' | 'gauge' | 'road' | 'park' | 'confluence' | 'place'
+  x: number
+  y: number
+  z: number
+  note: string | null
 }
 
 export interface Threshold {
@@ -28,6 +52,21 @@ export interface Manifest {
     crop: { row0: number; col0: number; rows: number; cols: number }
     min: number
     scale: number
+    behind_first: string
+  }
+  buildings: { file: string; count: number; vertices: number }
+  landmarks: Landmark[]
+  dikes: string
+  calibration: {
+    burn_depth_m: number
+    n_channel: number
+    n_overbank: number
+    rmse_baseline_m: number
+    rmse_calibrated_m: number
+    table: { q: number; obs_dh: number; baseline_dh: number; model_dh: number }[]
+    n_daily: number
+    n_realtime: number
+    n_peaks: number
   }
   stats: Stat[]
   thresholds: Threshold[]
@@ -40,6 +79,9 @@ export interface SceneData {
   manifest: Manifest
   heights: Float32Array // 5 m grid, row-major, north row first
   depth: Uint8Array // layers x rows x cols (cropped 10 m grid)
+  behindFirst: Uint8Array // rows x cols: first step index with potential ponding behind an overtopped dike
+  dikes: Dike[]
+  buildings: { base: Float32Array; height: Float32Array; counts: Uint16Array; xz: Int16Array }
 }
 
 const BASE = `${import.meta.env.BASE_URL}data/`
@@ -56,7 +98,7 @@ async function pixels(url: string): Promise<{ data: Uint8ClampedArray; w: number
 
 export async function loadScene(onProgress?: (f: number) => void): Promise<SceneData> {
   const manifest: Manifest = await (await fetch(`${BASE}manifest.json`)).json()
-  const total = 1 + manifest.depth.files.length
+  const total = 4 + manifest.depth.files.length
   let done = 0
   const tick = () => onProgress?.(++done / total)
 
@@ -85,8 +127,28 @@ export async function loadScene(onProgress?: (f: number) => void): Promise<Scene
       }),
     ),
   )
-  const [heights] = await Promise.all([heightP, depthP])
-  return { manifest, heights, depth }
+  const behindP = pixels(BASE + manifest.depth.behind_first).then(({ data }) => {
+    const out = new Uint8Array(rows * cols)
+    for (let i = 0; i < rows * cols; i++) out[i] = data[i * 4]
+    tick()
+    return out
+  })
+  const dikesP = fetch(BASE + manifest.dikes).then((r) => r.json()).finally(tick) as Promise<Dike[]>
+  const bldP = fetch(BASE + manifest.buildings.file)
+    .then((r) => r.arrayBuffer())
+    .then((buf) => {
+      const n = manifest.buildings.count
+      const nPad = n + (n % 2)
+      tick()
+      return {
+        base: new Float32Array(buf, 0, n),
+        height: new Float32Array(buf, n * 4, n),
+        counts: new Uint16Array(buf, n * 8, n),
+        xz: new Int16Array(buf, n * 8 + nPad * 2, manifest.buildings.vertices * 2),
+      }
+    })
+  const [heights, , behindFirst, dikes, buildings] = await Promise.all([heightP, depthP, behindP, dikesP, bldP])
+  return { manifest, heights, depth, behindFirst, dikes, buildings }
 }
 
 export const textureUrl = (name: string) => BASE + name
@@ -105,5 +167,7 @@ export function statsAt(m: Manifest, q: number): Stat {
     buildings: Math.round(lerp(s[i].buildings, s[i + 1].buildings)),
     gauge_stage_m: lerp(s[i].gauge_stage_m, s[i + 1].gauge_stage_m),
     max_depth_m: lerp(s[i].max_depth_m, s[i + 1].max_depth_m),
+    behind_dike_km2: lerp(s[i].behind_dike_km2, s[i + 1].behind_dike_km2),
+    behind_dike_buildings: Math.round(lerp(s[i].behind_dike_buildings, s[i + 1].behind_dike_buildings)),
   }
 }

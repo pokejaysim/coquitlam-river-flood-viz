@@ -32,22 +32,29 @@ cl = hy["cl_flat"]
 clr, clc = cl // W, cl % W
 water = LinearSegmentedColormap.from_list("w", ["#7fe3ff", "#1d7fd6", "#0a2a6b"])
 flows = [int(a) for a in sys.argv[1:]] or [140, 228, 300, 500]
-r0, r1 = 0, H
+r0, r1 = 1500, H  # crop to the lowland reach (rows above are the canyon)
 c0, c1 = 0, W
 
 fig, axes = plt.subplots(1, len(flows) + 1, figsize=(4.2 * (len(flows) + 1), 8.5), dpi=110)
 ax = axes[0]
 ax.imshow(hs[r0:r1, c0:c1], cmap="gray", vmin=0, vmax=1)
 im = ax.imshow(np.ma.masked_where(Z > 60, Z)[r0:r1, c0:c1], cmap="terrain", alpha=0.45, vmin=-5, vmax=60)
-ax.plot(clc - c0, clr - r0, color="#3ad1ff", lw=0.8)
+sel = clr >= r0
+ax.plot(clc[sel] - c0, clr[sel] - r0, color="#3ad1ff", lw=0.8)
 ax.set_title("Terrain (HRDEM 1 m → 5 m)\nlowlands < 60 m tinted")
 for ax, q in zip(axes[1:], flows):
     i = int(np.argmin(np.abs(np.array(qs) - q)))
     d = ds["depth"][i].astype(np.float32)
     ax.imshow(hs[r0:r1, c0:c1], cmap="gray", vmin=0, vmax=1)
     ax.imshow(np.ma.masked_where(d <= 0, d)[r0:r1, c0:c1], cmap=water, vmin=0, vmax=4, alpha=0.9)
+    bh = (ds["behind_first"] <= i) & (d <= 0)
+    ax.imshow(np.ma.masked_where(~bh, bh)[r0:r1, c0:c1], cmap="autumn", vmin=0, vmax=1, alpha=0.55)
+    dk = np.ma.masked_where(~hy["dike_band"], hy["dike_band"])
+    ax.imshow(dk[r0:r1, c0:c1], cmap="spring", alpha=0.9)
     s = stats[i]
-    ax.set_title(f"{qs[i]} m³/s\n{s['flooded_km2']:.2f} km² outside channel, {s['buildings']} bldgs")
+    ax.set_title(f"{qs[i]} m³/s\nriver-side {s['flooded_km2']:.2f} km², {s['buildings']} bldgs\n"
+                 f"behind overtopped dikes {s['behind_dike_km2']:.2f} km², {s['behind_dike_buildings']} bldgs",
+                 fontsize=9)
 for ax in axes:
     ax.set_xticks([]), ax.set_yticks([])
 fig.suptitle("Coquitlam River — screening-level flood extent (educational prototype, not an official hazard map)")

@@ -146,11 +146,29 @@ def fetch_gauge():
         print(coll, len(rows), "rows")
 
 
+# --------------------------------------------------------------------------- dikes
+def fetch_dikes():
+    """BC Data Catalogue: Flood Protection Works - Structural Works (WFS, OGL-BC)."""
+    p = C.RAW / "bc_flood_protection_works.json"
+    if p.exists():
+        return
+    w, s, e, n = C.BBOX_WGS84
+    url = ("https://openmaps.gov.bc.ca/geo/pub/wfs?service=WFS&version=2.0.0&request=GetFeature"
+           "&typeName=pub:WHSE_WATER_MANAGEMENT.FPW_FLOOD_PROTECTION_WRK_LINE&outputFormat=application/json"
+           f"&srsName=EPSG:4326&bbox={s},{w},{n},{e},urn:ogc:def:crs:EPSG::4326")
+    r = requests.get(url, headers=UA, timeout=180)
+    r.raise_for_status()
+    p.write_text(r.text)
+    print("dikes", len(r.json()["features"]), "segments")
+
+
 if __name__ == "__main__":
-    steps = sys.argv[1:] or ["osm", "gauge", "terrain"]
+    steps = sys.argv[1:] or ["osm", "gauge", "dikes", "terrain"]
     if "osm" in steps:
         fetch_osm()
     if "gauge" in steps:
         fetch_gauge()
+    if "dikes" in steps:
+        fetch_dikes()
     if "terrain" in steps:
         fetch_terrain()
