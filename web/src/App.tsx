@@ -29,7 +29,7 @@ export default function App() {
       {data && (
         <Canvas
           className="canvas"
-          dpr={[1, 2]}
+          dpr={window.innerWidth < 700 ? [1, 1.75] : [1, 2]}
           gl={{ antialias: true, alpha: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' }}
           camera={{ fov: 38, near: 5, far: 90000, position: [3000, 4000, 9000] }}
           onCreated={({ scene, gl }) => {

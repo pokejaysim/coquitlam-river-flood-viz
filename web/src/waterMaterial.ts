@@ -74,27 +74,29 @@ void main() {
   vec3 N = normalize(vec3(-(waves(p + vec2(e, 0.0)) - h0) * strength, e, -(waves(p + vec2(0.0, e)) - h0) * strength));
 
   // depth colour ramp: shallow translucent cyan -> deep navy
-  vec3 shallow = vec3(0.30, 0.82, 0.95);
-  vec3 mid = vec3(0.04, 0.36, 0.66);
-  vec3 deep = vec3(0.01, 0.06, 0.22);
+  vec3 shallow = vec3(0.06, 0.50, 0.66);
+  vec3 mid = vec3(0.02, 0.27, 0.56);
+  vec3 deep = vec3(0.008, 0.05, 0.19);
   float d = vDepth;
-  vec3 base = mix(shallow, mid, smoothstep(0.0, 1.5, d));
-  base = mix(base, deep, smoothstep(1.5, 6.0, d));
+  vec3 base = mix(shallow, mid, smoothstep(0.05, 1.2, d));
+  base = mix(base, deep, smoothstep(1.2, 5.5, d));
 
-  float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
   vec3 R = reflect(-V, N);
   vec3 sky = mix(uSkyHorizon, uSkyTop, clamp(R.y, 0.0, 1.0));
-  vec3 col = mix(base, sky, fres * 0.85);
-  float spec = pow(max(dot(R, uSunDir), 0.0), 220.0);
-  col += vec3(1.0, 0.92, 0.8) * spec * 1.6;
+  vec3 col = mix(base, sky, fres * 0.55);
+  float spec = pow(max(dot(R, uSunDir), 0.0), 260.0);
+  col += vec3(1.0, 0.93, 0.82) * spec * 1.4;
+  // gentle caustic shimmer in shallow water
+  col += vec3(0.25, 0.55, 0.6) * (h0 - 0.9) * 0.18 * (1.0 - smoothstep(0.2, 2.0, d));
 
-  // soft shoreline foam
-  float foamN = vnoise(p * 0.25 + uTime * 0.3);
-  float foam = smoothstep(0.45, 0.0, d) * (0.55 + 0.45 * foamN);
-  col = mix(col, vec3(0.88, 0.97, 1.0), foam * 0.75);
+  // thin, soft shoreline foam line
+  float foamN = vnoise(p * 0.22 + uTime * 0.25);
+  float foam = (1.0 - smoothstep(0.0, 0.14, d)) * smoothstep(0.35, 0.75, foamN);
+  col = mix(col, vec3(0.86, 0.96, 1.0), foam * 0.45);
 
-  float alpha = mix(0.5, 0.93, smoothstep(0.0, 2.0, d));
-  alpha = max(alpha, foam * 0.8) * smoothstep(0.0, 0.06, d) * uOpacity;
+  float alpha = mix(0.58, 0.93, smoothstep(0.05, 1.8, d));
+  alpha = max(alpha, foam * 0.75) * smoothstep(0.0, 0.04, d) * uOpacity;
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -119,8 +121,8 @@ export function createWaterMaterial(tex: THREE.DataArrayTexture, layers: number,
       uTime: { value: 0 },
       uOpacity: { value: 1 },
       uSunDir: { value: new THREE.Vector3(-0.5, 0.45, 0.6).normalize() },
-      uSkyTop: { value: new THREE.Color('#1a2a44') },
-      uSkyHorizon: { value: new THREE.Color('#6f8aa8') },
+      uSkyTop: { value: new THREE.Color('#163056') },
+      uSkyHorizon: { value: new THREE.Color('#3f6f9a') },
     },
   })
 }

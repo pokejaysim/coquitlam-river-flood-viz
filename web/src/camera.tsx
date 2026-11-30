@@ -109,8 +109,8 @@ export function CameraDirector({ data }: { data: SceneData }) {
           tween.current = {
             p0: camera.position.clone(),
             t0: ctl.target.clone(),
-            p1: curve.getPointAt(0),
-            t1: look.getPointAt(0),
+            p1: curve.getPoint(0),
+            t1: look.getPoint(0),
             k: 0,
             dur: 2.2,
           }
@@ -140,8 +140,9 @@ export function CameraDirector({ data }: { data: SceneData }) {
       f.k = Math.min(1, f.k + dt / f.dur)
       // gentle ease at both ends, constant speed in between
       const u = f.k < 0.06 ? (f.k / 0.06) ** 2 * 0.03 : f.k > 0.94 ? 1 - ((1 - f.k) / 0.06) ** 2 * 0.03 : 0.03 + ((f.k - 0.06) / 0.88) * 0.94
-      camera.position.copy(f.curve.getPointAt(u))
-      ctl.target.copy(f.look.getPointAt(u))
+      // index-parameterised (not arc-length) so camera and look-at stay at the same river station
+      camera.position.copy(f.curve.getPoint(u))
+      ctl.target.copy(f.look.getPoint(u))
       ctl.update()
       if (f.k >= 1) {
         fly.current = null

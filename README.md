@@ -4,7 +4,7 @@
 
 An interactive 3D view of the Coquitlam River corridor, from Coquitlam Dam to the Fraser River. It shows how the river spreads as flow at gauge 08MH002 rises from 50 to 600 m³/s. Everything is built from open data: NRCan HRDEM LiDAR, Water Survey of Canada gauge records, and OpenStreetMap.
 
-**Status:** milestone 4 of 5. Pipeline, calibration, dikes and the full UI are done: live gauge card, event presets, a fly-the-river camera, layers, and the About / Methods panel.
+**Status:** prototype complete (milestones 1–5). Static site; deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 
 ## Layout
 ```
@@ -27,8 +27,25 @@ uv run python export.py     # web assets → web/public/data
 ```bash
 cd web
 npm install
-npm run dev
+npm run dev        # local dev server
+npm run build      # static site in web/dist (relative base, works under any Pages sub-path)
 ```
+
+### Deploy
+Pushing to `main` runs `.github/workflows/deploy.yml`, which builds `web/` and publishes `web/dist` to GitHub Pages. Pages has to be enabled with **Source: GitHub Actions**, and on a free GitHub plan the repository must be public.
+
+### Features
+- 3D LiDAR terrain (1×/2×/4× vertical exaggeration) with hillshade, plus a Relative Elevation Model view
+- Flow slider (50–600 m³/s) with threshold ticks. Water eases between precomputed steps and visibly rises
+- Event presets: 140 alert, 152 Dec 2025, ~200 Nov 2021, 228 Oct 2024 record, ~400 est. dike capacity, 573 design flow. Each sets the flow and flies the camera
+- Live "How close are we?" card for 08MH002: current flow, trend, 24 h sparkline, % of est. dike capacity
+- Dikes coloured by freeboard, plus amber hatching for potential ponding behind overtopped dikes
+- Neighbourhood-scale stats only (wet area, building count in the corridor). No address search or property-level readouts
+- "Fly the river" from Coquitlam Dam to the Fraser, free orbit controls and a home view
+- About / Methods / Data sources / Limitations panel with official links (City of Coquitlam, City of Port Coquitlam, BC River Forecast Centre, BC Hydro Coquitlam Dam inundation map)
+
+### Performance
+Measured with `node scripts/fps.mjs` on an M-series Mac in Chrome: 60 fps at 1440×900 and in a 390×844 phone viewport, ready in about 5 s from localhost. Phones get a 20 m terrain mesh (10 m on desktop) and a capped pixel ratio. The heaviest download is the 5 m heightmap (5.3 MB); the full data payload is about 9 MB.
 
 Deep links: `?q=228` opens at a flow and `?ex=4` sets the vertical exaggeration.
 

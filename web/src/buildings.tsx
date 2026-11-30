@@ -68,8 +68,8 @@ const ICON: Record<Landmark['kind'], string> = {
   place: '•',
 }
 
-const FADE_NEAR = 6000
-const FADE_FAR = 11000
+const FADE_NEAR = 10500
+const FADE_FAR = 16000
 
 export function Labels({ data }: { data: SceneData }) {
   const show = useStore((s) => s.layers.labels)

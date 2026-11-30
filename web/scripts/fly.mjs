@@ -8,8 +8,10 @@ page.on('pageerror', (e) => console.error('pageerror:', e.message))
 await page.goto(url)
 await page.waitForFunction(() => document.body.dataset.settled === '1', null, { timeout: 60000 })
 await page.getByRole('button', { name: /Fly the river/ }).click()
-for (const t of [4, 16, 34]) {
-  await page.waitForTimeout(t === 4 ? 4000 : t === 16 ? 12000 : 18000)
+let prev = 0
+for (const t of (process.argv[4] || '4,16,34').split(',').map(Number)) {
+  await page.waitForTimeout((t - prev) * 1000)
+  prev = t
   await page.screenshot({ path: `${prefix}_${t}s.png` })
   console.log(`${prefix}_${t}s.png`)
 }
