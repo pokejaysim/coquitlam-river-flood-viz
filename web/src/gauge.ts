@@ -7,6 +7,7 @@ const DIRECT = 'https://api.weather.gc.ca/collections/hydrometric-realtime/items
 const BASE = (import.meta.env.VITE_GAUGE_PROXY as string | undefined) || DIRECT
 const QUERY = '?STATION_NUMBER=08MH002&f=json&limit=300&sortby=-DATETIME&properties=DATETIME,DISCHARGE,LEVEL'
 const REFRESH_MS = 5 * 60 * 1000
+const RETRY_MS = 60 * 1000 // after a failure (e.g. GeoMet rate limit, which also strips CORS headers)
 
 export interface GaugeReading {
   q: number // m³/s, provisional
@@ -49,23 +50,27 @@ export function useGauge(): GaugeState {
   useEffect(() => {
     let alive = true
     let last: GaugeReading | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
     const load = async () => {
+      let ok = false
       try {
         const r = await fetch(BASE + QUERY, { cache: 'no-store' })
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         const reading = parse((await r.json()).features ?? [])
         if (!reading) throw new Error('no recent discharge values')
         last = reading
+        ok = true
         if (alive) setState({ status: 'ok', reading, fetched: new Date() })
       } catch (e) {
-        if (alive) setState({ status: 'error', message: e instanceof Error ? e.message : String(e), last })
+        const msg = e instanceof TypeError ? 'network or rate limit' : e instanceof Error ? e.message : String(e)
+        if (alive) setState({ status: 'error', message: msg, last })
       }
+      if (alive) timer = setTimeout(load, ok ? REFRESH_MS : RETRY_MS)
     }
     load()
-    const id = setInterval(load, REFRESH_MS)
     return () => {
       alive = false
-      clearInterval(id)
+      clearTimeout(timer)
     }
   }, [])
   return state
