@@ -1,5 +1,5 @@
-import { OrbitControls } from '@react-three/drei'
-import { useFrame, useLoader, useThree } from '@react-three/fiber'
+import { useFrame, useLoader } from '@react-three/fiber'
+import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { SceneData } from './data'
@@ -13,7 +13,7 @@ import { createWaterMaterial } from './waterMaterial'
 export const FOG_COLOR = '#0e1621'
 const isMobile = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 700
 
-export function Scene({ data }: { data: SceneData }) {
+export function Scene({ data, children }: { data: SceneData; children?: ReactNode }) {
   const group = useRef<THREE.Group>(null)
   const m = data.manifest
   const stride = isMobile ? 4 : 2
@@ -92,38 +92,13 @@ export function Scene({ data }: { data: SceneData }) {
   })
 
   return (
-    <group ref={group} scale={[1, 2, 1]}>
+    <group ref={group} scale={[1, useStore.getState().exaggeration, 1]}>
       <mesh geometry={terrainGeo} material={terrainMat} />
       <mesh geometry={skirtGeo} material={skirtMat} />
       <mesh geometry={waterGeo} material={behindMat} renderOrder={1} frustumCulled={false} />
       <mesh geometry={waterGeo} material={waterMat} renderOrder={2} frustumCulled={false} />
       <Dikes data={data} />
+      {children}
     </group>
-  )
-}
-
-/** Initial camera: looking north up the lower river from above the Fraser. */
-export function CameraRig({ data }: { data: SceneData }) {
-  const { camera } = useThree()
-  const target = useMemo(() => {
-    const cl = data.manifest.centreline
-    const g = cl.reduce((a, b) => (Math.abs(b[3] - 14500) < Math.abs(a[3] - 14500) ? b : a))
-    return new THREE.Vector3(g[0], 0, g[2])
-  }, [data])
-  useEffect(() => {
-    camera.position.set(target.x + 3600, 4600, target.z + 7600)
-    camera.lookAt(target)
-  }, [camera, target])
-  return (
-    <OrbitControls
-      makeDefault
-      target={target}
-      enableDamping
-      dampingFactor={0.08}
-      maxPolarAngle={1.36}
-      minDistance={250}
-      maxDistance={28000}
-      screenSpacePanning={false}
-    />
   )
 }

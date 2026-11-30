@@ -4,7 +4,7 @@
 
 An interactive 3D view of the Coquitlam River corridor, from Coquitlam Dam to the Fraser River. It shows how the river spreads as flow at gauge 08MH002 rises from 50 to 600 m³/s. Everything is built from open data: NRCan HRDEM LiDAR, Water Survey of Canada gauge records, and OpenStreetMap.
 
-**Status:** milestone 3 of 5. Pipeline, gauge calibration and dikes are done; the 3D viewer shows rising water, dike freeboard and potential ponding behind overtopped dikes.
+**Status:** milestone 4 of 5. Pipeline, calibration, dikes and the full UI are done: live gauge card, event presets, a fly-the-river camera, layers, and the About / Methods panel.
 
 ## Layout
 ```
@@ -29,6 +29,14 @@ cd web
 npm install
 npm run dev
 ```
+
+Deep links: `?q=228` opens at a flow and `?ex=4` sets the vertical exaggeration.
+
+### Live gauge
+The "How close are we?" card fetches provisional real-time data for **08MH002** straight from ECCC GeoMet (`api.weather.gc.ca`), which allows cross-origin requests. It refreshes every 5 minutes. If GeoMet is blocked or rate-limited, deploy the tiny proxy in [`proxy/cloudflare-worker.js`](proxy/cloudflare-worker.js) and build with `VITE_GAUGE_PROXY=<worker url>`. If the request fails, the card falls back to a link to Water Office.
+
+### Screenshots without a visible browser
+`node scripts/shot.mjs "http://localhost:5173/?q=400" out.png [w] [h]` uses the installed Chrome (playwright-core) and waits until the water has settled. `scripts/fly.mjs` captures frames of the fly-through.
 
 ## Sanity checks (current run)
 | Flow | River-side wet outside channel | Buildings | Potential ponding behind overtopped dikes | Expected |
